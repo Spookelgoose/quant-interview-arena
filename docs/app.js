@@ -175,6 +175,8 @@
     }
 
     $("btn-mm-quote").disabled = s.finished;
+    document.querySelectorAll("[data-skew]").forEach((btn) => { btn.disabled = s.finished; });
+    $("btn-mm-widen").disabled = s.finished;
 
     const settleCard = $("mm-settlement-card");
     if (s.finished && s.settlement) {
@@ -187,7 +189,7 @@
       $("mm-s-pnl").textContent = `${st.realized_pnl >= 0 ? "+" : ""}$${st.realized_pnl.toFixed(2)}`;
       $("mm-s-pnl").className = st.realized_pnl >= 0 ? "pos" : "neg";
       $("mm-s-score").textContent = `${st.desk_score} / 100`;
-      $("mm-s-edge").textContent = `${st.avg_fill_edge >= 0 ? "+" : ""}${st.avg_fill_edge.toFixed(2)} / trade`;
+      $("mm-s-edge").textContent = `${st.avg_fill_edge >= 0 ? "+" : ""}${st.avg_fill_edge.toFixed(2)} / unit`;
 
       const fb = $("mm-settle-feedback");
       fb.textContent = "";
@@ -380,6 +382,14 @@
     missedList.textContent = "";
     if (res.missed.length > 0) {
       missedWrap.classList.remove("hidden");
+      const totalMissed = res.total_missed || res.missed.length;
+      if (totalMissed > res.missed.length) {
+        const note = document.createElement("div");
+        note.className = "muted small";
+        note.style.marginBottom = "6px";
+        note.textContent = `Showing first ${res.missed.length} of ${totalMissed} missed.`;
+        missedList.appendChild(note);
+      }
       res.missed.forEach((m) => {
         const row = document.createElement("div");
         row.className = "tape-item";
@@ -427,7 +437,8 @@
   function advanceSprint(skip) {
     if (!sprintRun) return;
     const raw = $("sprint-input").value.trim();
-    if (!skip && raw !== "") {
+    if (!skip && raw === "") return;
+    if (!skip) {
       sprintRun.answers.push({ index: sprintRun.sprint.questions[sprintRun.idx].index, answer: raw });
     }
     sprintRun.idx++;
@@ -519,7 +530,7 @@
       title: `[Sprint] ${fmtSprint(s.mode)}`,
       detail: `Net ${s.net_score}/${s.total_questions} (${s.correct}✓/${s.wrong}✗) • ${s.qpm} q/min`,
     }));
-    items.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+    items.sort((a, b) => b.ts.localeCompare(a.ts));
 
     if (items.length === 0) {
       const p = document.createElement("p"); p.className = "muted small"; p.textContent = "No completed matches or sprints yet.";

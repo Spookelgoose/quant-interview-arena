@@ -117,14 +117,68 @@
       const pNext = postBias * 0.8 + (1 - postBias) * 0.5;
       return Number(((heads + unrev * pNext) * 10.0).toFixed(2));
     }
-    // Normal-Normal conjugate update: prior N(70, 12^2), obs N(V, 6^2)
+    // Normal-Normal conjugate update: prior N(70, 12^2), obs N(V, 6^2), clamped to [30, 110]
     const priorMu = 70.0;
     const priorPrec = 1.0 / 144.0;
     const obsPrec = 1.0 / 36.0;
     const obs = sess.hidden_items.slice(0, sess.revealed_count);
     const obsSum = obs.reduce((a, b) => a + b, 0);
     const postMu = (priorMu * priorPrec + obsSum * obsPrec) / (priorPrec + obs.length * obsPrec);
-    return Number(postMu.toFixed(2));
+    return Number(Math.max(30.0, Math.min(110.0, postMu)).toFixed(2));
+  }
+
+  function computeSharkConditionalState(sess) {
+    if (sess.scenario === "dice_sum") {
+      const knownIdx = new Set([2, 3]);
+      for (let i = 0; i < sess.revealed_count; i++) knownIdx.add(i);
+      let knownSum = 0;
+      for (const idx of knownIdx) knownSum += sess.hidden_items[idx];
+      const unrev = sess.hidden_items.length - knownIdx.size;
+      return {
+        fair: Number((knownSum + 3.5 * unrev).toFixed(3)),
+        minVal: knownSum + unrev * 1,
+        maxVal: knownSum + unrev * 6,
+      };
+    }
+    if (sess.scenario === "card_sum") {
+      const knownIdx = new Set([2, 3]);
+      for (let i = 0; i < sess.revealed_count; i++) knownIdx.add(i);
+      const knownCards = [];
+      for (const idx of knownIdx) knownCards.push(sess.hidden_items[idx]);
+      const knownSum = knownCards.reduce((a, b) => a + b, 0);
+      const remDeck = [];
+      for (let c = 1; c <= 10; c++) if (!knownCards.includes(c)) remDeck.push(c);
+      const unrev = sess.hidden_items.length - knownCards.length;
+      const remMean = remDeck.length > 0 ? remDeck.reduce((a, b) => a + b, 0) / remDeck.length : 0;
+      const minExtra = remDeck.slice(0, unrev).reduce((a, b) => a + b, 0);
+      const maxExtra = remDeck.slice(remDeck.length - unrev).reduce((a, b) => a + b, 0);
+      return {
+        fair: Number((knownSum + unrev * remMean).toFixed(3)),
+        minVal: knownSum + minExtra,
+        maxVal: knownSum + maxExtra,
+      };
+    }
+    if (sess.scenario === "coin_etf") {
+      const rev = sess.hidden_items.slice(0, sess.revealed_count);
+      const heads = rev.reduce((a, b) => a + b, 0);
+      const unrev = sess.hidden_items.length - rev.length;
+      const pTrue = typeof sess.p_true === "number" ? sess.p_true : (sess.private_signal >= 35 ? 0.8 : 0.5);
+      return {
+        fair: Number(((heads + unrev * pTrue) * 10.0).toFixed(2)),
+        minVal: heads * 10.0,
+        maxVal: (heads + unrev) * 10.0,
+      };
+    }
+    // noisy_asset: Normal-Normal conjugate update with prior N(70,12^2), public y_i (sigma=6), and Shark private signal (sigma=1.5)
+    const priorPrec = 1.0 / 144.0;
+    const obsPrec = 1.0 / 36.0;
+    const privPrec = 1.0 / 2.25;
+    const obs = sess.hidden_items.slice(0, sess.revealed_count);
+    const obsSum = obs.reduce((a, b) => a + b, 0);
+    const num = 70.0 * priorPrec + obsSum * obsPrec + sess.private_signal * privPrec;
+    const den = priorPrec + obs.length * obsPrec + privPrec;
+    const fair = Math.max(30.0, Math.min(110.0, num / den));
+    return { fair: Number(fair.toFixed(2)), minVal: 30.0, maxVal: 110.0 };
   }
 
   function createMMSession(scenario = "dice_sum", persona = "random", seed = null) {
@@ -138,6 +192,7 @@
     let trueValue = 0;
     let privateSignal = 0;
     let hiddenItems = [];
+    let pTrueCoin = null;
 
     if (scenario === "dice_sum") {
       hiddenItems = [1, 2, 3, 4].map(() => rng.randInt(1, 6));
@@ -150,14 +205,14 @@
       const rem = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((c) => !known.includes(c));
       privateSignal = known[0] + known[1] + 2.0 * (rem.reduce((a, b) => a + b, 0) / rem.length);
     } else if (scenario === "coin_etf") {
-      const pTrue = rng.choice([0.5, 0.8]);
-      hiddenItems = [1, 2, 3, 4, 5].map(() => (rng.next() < pTrue ? 1 : 0));
+      pTrueCoin = rng.choice([0.5, 0.8]);
+      hiddenItems = [1, 2, 3, 4, 5].map(() => (rng.next() < pTrueCoin ? 1 : 0));
       trueValue = hiddenItems.reduce((a, b) => a + b, 0) * 10.0;
-      privateSignal = pTrue === 0.8 ? 40.0 : 25.0; // Shark knows the true regime!
+      privateSignal = pTrueCoin === 0.8 ? 40.0 : 25.0; // Shark knows the true regime!
     } else {
       trueValue = Number(Math.max(30, Math.min(110, rng.gauss(70, 12))).toFixed(2));
       hiddenItems = [1, 2, 3].map(() => Number((trueValue + rng.gauss(0, 6)).toFixed(1)));
-      privateSignal = Number((trueValue + rng.gauss(0, 1.5)).toFixed(2));
+      privateSignal = Number(Math.max(30, Math.min(110, trueValue + rng.gauss(0, 1.5))).toFixed(2));
     }
 
     const meta = SCENARIOS[scenario];
@@ -177,6 +232,7 @@
       prior_mid: meta.prior_mid,
       true_value: trueValue,
       private_signal: privateSignal,
+      p_true: pTrueCoin,
       hidden_items: hiddenItems,
       revealed_count: 0,
       revealed_clues: [],
@@ -208,13 +264,16 @@
     }
 
     let avgFillEdge = 0;
+    let totalUnits = 0;
     if (nTrades > 0) {
-      let edgeSum = 0;
+      let weightedEdgeSum = 0;
       for (const r of trades) {
-        if (r.action === "BUY_ASK") edgeSum += (r.trade_price - sess.true_value);
-        if (r.action === "SELL_BID") edgeSum += (sess.true_value - r.trade_price);
+        const sz = r.trade_size || 0;
+        totalUnits += sz;
+        if (r.action === "BUY_ASK") weightedEdgeSum += (r.trade_price - sess.true_value) * sz;
+        if (r.action === "SELL_BID") weightedEdgeSum += (sess.true_value - r.trade_price) * sz;
       }
-      avgFillEdge = Number((edgeSum / nTrades).toFixed(3));
+      avgFillEdge = totalUnits > 0 ? Number((weightedEdgeSum / totalUnits).toFixed(4)) : 0;
     }
 
     const pnlScale = (sess.scenario === "noisy_asset" || sess.scenario === "coin_etf") ? 0.45 : 1.2;
@@ -268,6 +327,7 @@
       final_inventory: sess.inventory,
       final_cash: Number(sess.cash.toFixed(2)),
       trades_count: nTrades,
+      total_units: totalUnits,
       max_abs_inv: sess.max_abs_inv,
       avg_fill_edge: avgFillEdge,
       skew_good: skewGood,
@@ -281,6 +341,8 @@
   function submitMMQuote(sess, bid, ask, size) {
     if (sess.finished) throw new Error("Match is already settled. Start a new match to play again.");
     if (!Number.isFinite(bid) || !Number.isFinite(ask)) throw new Error("Bid and Ask must be finite numbers.");
+    bid = Number(bid.toFixed(2));
+    ask = Number(ask.toFixed(2));
     if (bid >= ask) throw new Error("Bid must be strictly less than Ask (no crossed/locked quotes).");
     const spread = Number((ask - bid).toFixed(6));
     if (spread > sess.max_spread + 1e-9) {
@@ -297,9 +359,11 @@
     const rng = sess._rng;
     let cpVal = fairBefore;
     if (sess.actual_persona === "informed_shark") {
-      cpVal = rng.next() < 0.78
-        ? (0.65 * sess.true_value + 0.35 * sess.private_signal + rng.gauss(0, 0.4))
+      const shark = computeSharkConditionalState(sess);
+      const rawVal = rng.next() < 0.78
+        ? (shark.fair + rng.gauss(0, 0.35))
         : (fairBefore + rng.gauss(0, sess.max_spread * 0.7));
+      cpVal = Math.max(shark.minVal, Math.min(shark.maxVal, rawVal));
     } else if (sess.actual_persona === "noisy_retail") {
       cpVal = fairBefore + rng.gauss(0, sess.max_spread * 0.95);
     } else {
@@ -393,13 +457,19 @@
   function parseNumericAnswer(raw) {
     let s = String(raw || "").trim().replace(/,/g, "");
     if (!s) throw new Error("Please enter a number or fraction (e.g. 4.25 or 17/4).");
-    if (s.endsWith("%")) s = s.slice(0, -1).trim();
+    const isPct = s.endsWith("%");
+    if (isPct) s = s.slice(0, -1).trim();
+    s = s.replace(/^([+-]?)\s*\$\s*/, "$1").trim();
+    if (!s) throw new Error("Please enter a valid number or fraction.");
     let val = NaN;
     if (s.includes("/")) {
       const parts = s.split("/");
       if (parts.length !== 2) throw new Error("Invalid fraction format. Use 'a/b' (e.g. 17/4).");
-      const a = Number(parts[0].trim());
-      const b = Number(parts[1].trim());
+      const aStr = parts[0].trim();
+      const bStr = parts[1].trim();
+      if (!aStr || !bStr) throw new Error("Invalid fraction format. Use 'a/b' (e.g. 17/4).");
+      const a = Number(aStr);
+      const b = Number(bStr);
       if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) {
         throw new Error("Invalid fraction — denominator cannot be zero.");
       }
@@ -408,7 +478,7 @@
       val = Number(s);
     }
     if (!Number.isFinite(val)) throw new Error("Answer must be a finite number.");
-    return val;
+    return isPct ? val / 100.0 : val;
   }
 
   function generateDrill(topic = "mixed", seed = null) {
@@ -731,6 +801,7 @@
       elapsed_sec: Number(clampedSec.toFixed(1)),
       qpm,
       benchmark,
+      total_missed: missed.length,
       missed: missed.slice(0, 20),
     };
   }
@@ -742,6 +813,7 @@
     SPRINT_MODES,
     createMMSession,
     computeBayesianFair,
+    computeSharkConditionalState,
     submitMMQuote,
     exactDieRerollEV,
     parseNumericAnswer,
