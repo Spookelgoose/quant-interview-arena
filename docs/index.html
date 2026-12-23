@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quant Interview Arena — Market-Making, Probability &amp; 80-in-8 Lab</title>
+  <link rel="stylesheet" href="./styles.css?v=1.0.0" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">QA</div>
+        <div>
+          <h1 class="brand-title">Quant Interview Arena</h1>
+          <p class="brand-sub">Two-Sided Market-Making &bull; Exact DP &amp; Bayes Drills &bull; 80-in-8 Speed Math</p>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <a class="btn btn-sm btn-ghost" href="https://github.com/Spookelgoose/quant-interview-arena" target="_blank" rel="noopener">GitHub</a>
+        <button id="btn-theme" class="btn btn-sm btn-ghost" type="button">Light Mode</button>
+      </div>
+    </div>
+
+    <nav class="tabbar" role="tablist" aria-label="Training modules">
+      <button class="tab active" role="tab" aria-selected="true" aria-controls="panel-mm" id="tab-mm" data-tab="mm" type="button">
+        Market-Making Arena
+      </button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-drills" id="tab-drills" data-tab="drills" type="button">
+        Probability &amp; EV Drills
+      </button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-sprint" id="tab-sprint" data-tab="sprint" type="button">
+        80-in-8 Speed Math
+      </button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-stats" id="tab-stats" data-tab="stats" type="button">
+        Progress &amp; Readiness
+      </button>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <div id="global-error" class="alert alert-error hidden" role="alert"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: MARKET-MAKING ARENA -->
+    <section id="panel-mm" class="tab-panel active" role="tabpanel" aria-labelledby="tab-mm">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Two-Sided Market-Making Interview Game</h2>
+            <p class="muted small">Quote Bid &amp; Ask within desk max-spread limits across 8 rounds. Detect informed flow, skew against inventory, and update on public clues.</p>
+          </div>
+          <span id="mm-status-pill" class="pill pill-neutral">Ready</span>
+        </div>
+
+        <form id="form-mm-start" class="controls-grid" novalidate>
+          <div class="field">
+            <label for="mm-scenario">Contract Scenario</label>
+            <select id="mm-scenario">
+              <option value="dice_sum">Sum of 4 Secret Dice (4–24)</option>
+              <option value="card_sum">4 Cards No-Replacement (1–10)</option>
+              <option value="coin_etf">5 Coin Flips ($10/H, Hidden Regime)</option>
+              <option value="noisy_asset">Hidden Asset + Noisy Signals</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mm-persona">Counterparty Desk Flow</label>
+            <select id="mm-persona">
+              <option value="random">Unknown (Real Interview Mode)</option>
+              <option value="informed_shark">Informed Shark (Toxic)</option>
+              <option value="balanced">Balanced Institutional Flow</option>
+              <option value="noisy_retail">Noisy Retail Flow</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label class="checkbox-label" for="mm-hint-toggle">
+              <input id="mm-hint-toggle" type="checkbox" />
+              <span>Practice Hint (Bayesian Fair)</span>
+            </label>
+          </div>
+          <div class="field field-btn">
+            <button id="btn-mm-start" class="btn btn-primary" type="submit">Start 8-Round Match</button>
+          </div>
+        </form>
+      </article>
+
+      <div id="mm-empty" class="card empty-state">
+        <h3>Step Onto the Prop Trading Floor</h3>
+        <p class="muted">Click <strong>Start 8-Round Match</strong> above to quote live two-sided markets. Public clues reveal after Rounds 2, 4, and 6 — skew fast if a shark lifts your Ask repeatedly!</p>
+      </div>
+
+      <div id="mm-active-wrap" class="hidden">
+        <div class="kpi-grid">
+          <article class="card kpi-card"><div class="kpi-label">Round</div><div id="mm-kpi-round" class="kpi-value">1 / 8</div></article>
+          <article class="card kpi-card"><div class="kpi-label">Inventory</div><div id="mm-kpi-inv" class="kpi-value">0</div></article>
+          <article class="card kpi-card"><div class="kpi-label">Cash</div><div id="mm-kpi-cash" class="kpi-value">$0.00</div></article>
+          <article class="card kpi-card"><div class="kpi-label">Max Spread</div><div id="mm-kpi-spread" class="kpi-value">--</div></article>
+        </div>
+
+        <div class="two-col-grid">
+          <article class="card">
+            <div class="card-header">
+              <h3 id="mm-contract-title">Active Contract</h3>
+              <span id="mm-hint-badge" class="pill pill-info hidden">Fair: --</span>
+            </div>
+            <p id="mm-contract-desc" class="muted small"></p>
+
+            <div class="clue-box">
+              <div class="clue-label">Public Clues Revealed</div>
+              <ul id="mm-clues-list" class="clue-list"></ul>
+            </div>
+
+            <div id="mm-quote-error" class="alert alert-error hidden" role="alert"></div>
+
+            <form id="form-mm-quote" class="form-grid" novalidate>
+              <div class="field">
+                <label for="mm-bid">Your Bid</label>
+                <input id="mm-bid" type="number" step="0.25" required />
+              </div>
+              <div class="field">
+                <label for="mm-ask">Your Ask</label>
+                <input id="mm-ask" type="number" step="0.25" required />
+              </div>
+              <div class="field">
+                <label for="mm-size">Quote Size (1–5)</label>
+                <input id="mm-size" type="number" min="1" max="5" step="1" value="2" required />
+              </div>
+              <div class="field field-btn">
+                <button id="btn-mm-quote" class="btn btn-primary" type="submit">Submit Market</button>
+              </div>
+            </form>
+
+            <div class="quick-actions" aria-label="Quick quote skew adjustments">
+              <button type="button" class="btn btn-sm btn-ghost" data-skew="-1">Skew -1</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-skew="-0.5">Skew -0.5</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-skew="0.5">Skew +0.5</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-skew="1">Skew +1</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-mm-widen">Widen Max</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>Floor Tape &amp; Order Flow</h3>
+              <span id="mm-flow-summary" class="muted small">Waiting for Round 1 quote</span>
+            </div>
+            <div id="mm-tape" class="tape-list"></div>
+          </article>
+        </div>
+
+        <article id="mm-settlement-card" class="card hidden" aria-live="polite">
+          <div class="card-header">
+            <div>
+              <h3>Match Settlement &amp; Desk Rubric</h3>
+              <p id="mm-settle-sub" class="muted small"></p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span id="mm-settle-grade" class="pill pill-good">--</span>
+              <button id="btn-copy-scorecard" class="btn btn-sm btn-ghost" type="button">Copy Scorecard</button>
+            </div>
+          </div>
+          <div class="kpi-grid">
+            <div class="mini-kpi"><span>True Settlement Value</span><strong id="mm-s-true">--</strong></div>
+            <div class="mini-kpi"><span>Realized PnL</span><strong id="mm-s-pnl">--</strong></div>
+            <div class="mini-kpi"><span>Desk Score</span><strong id="mm-s-score">--</strong></div>
+            <div class="mini-kpi"><span>Avg Fill Edge</span><strong id="mm-s-edge">--</strong></div>
+          </div>
+          <h4 class="sub-heading">Interviewer Coaching</h4>
+          <ul id="mm-settle-feedback" class="feedback-list"></ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 2: PROBABILITY & EV DRILLS -->
+    <section id="panel-drills" class="tab-panel" role="tabpanel" aria-labelledby="tab-drills" hidden>
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Parametric Probability, EV &amp; Microstructure Drills</h2>
+            <p class="muted small">Every drill is generated fresh and verified by an exact DP or reduced-fraction solver. Enter decimals or fractions (e.g. <code>17/4</code>).</p>
+          </div>
+          <span id="drill-timer-pill" class="pill pill-neutral">0.0s</span>
+        </div>
+
+        <form id="form-drill-gen" class="controls-grid compact-grid" novalidate>
+          <div class="field">
+            <label for="drill-topic">Drill Topic</label>
+            <select id="drill-topic">
+              <option value="mixed">All SIG / Prop-Trading Topics (Mixed)</option>
+              <option value="die_reroll">Die-Reroll &amp; Optimal Stopping (DP)</option>
+              <option value="bayes_updating">Bayesian Coin &amp; Urn Updating</option>
+              <option value="poker_ev">Poker Pot-Odds, MDF &amp; Bluff EV</option>
+              <option value="kelly_sizing">Kelly Criterion &amp; Asymmetric Bets</option>
+              <option value="order_stats">Order Statistics &amp; Waiting Times</option>
+              <option value="glosten_milgrom">Glosten-Milgrom Bid/Ask Quote Math</option>
+            </select>
+          </div>
+          <div class="field field-btn">
+            <button id="btn-drill-next" class="btn btn-primary" type="submit">Generate Fresh Problem</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <span id="drill-topic-badge" class="pill pill-info">Ready</span>
+            <h3 id="drill-title" style="margin-top:8px;">Loading problem...</h3>
+          </div>
+        </div>
+        <p id="drill-prompt" class="problem-text"></p>
+        <p id="drill-unit-hint" class="muted small"></p>
+
+        <div id="drill-error" class="alert alert-error hidden" role="alert"></div>
+
+        <form id="form-drill-check" class="inline-form" novalidate>
+          <div class="field">
+            <label for="drill-answer">Your Exact Answer (Decimal or Fraction)</label>
+            <input id="drill-answer" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 4.25 or 17/4" required />
+          </div>
+          <button id="btn-drill-check" class="btn btn-primary" type="submit">Check Answer</button>
+        </form>
+
+        <div id="drill-result" class="result-box hidden" aria-live="polite">
+          <div class="result-top">
+            <strong id="drill-verdict">--</strong>
+            <span id="drill-exact" class="muted small"></span>
+          </div>
+          <h4 class="sub-heading">Step-by-Step Exact Derivation</h4>
+          <ol id="drill-steps" class="steps-list"></ol>
+          <div class="pitch-box">
+            <strong>30-Second Spoken Interview Tip:</strong>
+            <p id="drill-pitch"></p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 3: 80-IN-8 SPEED MATH -->
+    <section id="panel-sprint" class="tab-panel" role="tabpanel" aria-labelledby="tab-sprint" hidden>
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>80-in-8 Prop-Trading Mental-Math Sprint</h2>
+            <p class="muted small">Optiver / SIG / Akuna arithmetic &amp; mini-EV speed test. Press <code>Enter</code> to submit each answer instantly.</p>
+          </div>
+          <span id="sprint-clock-pill" class="pill pill-neutral">Ready</span>
+        </div>
+
+        <form id="form-sprint-start" class="controls-grid" novalidate>
+          <div class="field">
+            <label for="sprint-mode">Sprint Length</label>
+            <select id="sprint-mode">
+              <option value="quick_10">Warmup 10-in-1 (60s)</option>
+              <option value="sprint_20" selected>Focused 20-in-2 (120s)</option>
+              <option value="optiver_80">Full Optiver / SIG 80-in-8 (480s)</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label class="checkbox-label" for="sprint-penalty">
+              <input id="sprint-penalty" type="checkbox" checked />
+              <span>Optiver Scoring (+1 right, -1 wrong)</span>
+            </label>
+          </div>
+          <div class="field field-btn">
+            <button id="btn-sprint-start" class="btn btn-primary" type="submit">Start Timed Sprint</button>
+          </div>
+        </form>
+      </article>
+
+      <article id="sprint-live-card" class="card hidden">
+        <div class="progress-track" aria-hidden="true">
+          <div id="sprint-progress-fill" class="progress-fill" style="width:0%"></div>
+        </div>
+        <div class="sprint-meta">
+          <span id="sprint-counter" class="muted small">Question 1 / 20</span>
+          <button id="btn-sprint-finish" class="btn btn-sm btn-ghost" type="button">Finish &amp; Grade Early</button>
+        </div>
+
+        <div id="sprint-question-text" class="sprint-prompt">--</div>
+
+        <form id="form-sprint-answer" class="inline-form" novalidate>
+          <div class="field">
+            <label for="sprint-input">Type Answer &amp; Press Enter</label>
+            <input id="sprint-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Answer..." />
+          </div>
+          <button id="btn-sprint-next" class="btn btn-primary" type="submit">Submit</button>
+          <button id="btn-sprint-skip" class="btn btn-ghost" type="button">Skip</button>
+        </form>
+      </article>
+
+      <article id="sprint-result-card" class="card hidden" aria-live="polite">
+        <div class="card-header">
+          <div>
+            <h3>Sprint Scorecard</h3>
+            <p id="sprint-benchmark" class="muted small"></p>
+          </div>
+          <span id="sprint-net-pill" class="pill pill-good">--</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="mini-kpi"><span>Net Score</span><strong id="sp-net">--</strong></div>
+          <div class="mini-kpi"><span>Accuracy</span><strong id="sp-acc">--</strong></div>
+          <div class="mini-kpi"><span>Speed (Correct / Min)</span><strong id="sp-qpm">--</strong></div>
+          <div class="mini-kpi"><span>Elapsed</span><strong id="sp-time">--</strong></div>
+        </div>
+        <div id="sprint-missed-wrap" class="hidden">
+          <h4 class="sub-heading">Missed Questions Review</h4>
+          <div id="sprint-missed-list" class="tape-list"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 4: PROGRESS & READINESS -->
+    <section id="panel-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
+      <div class="kpi-grid">
+        <article class="card kpi-card"><div class="kpi-label">MM Matches / Avg Score</div><div id="st-mm" class="kpi-value">0 / --</div></article>
+        <article class="card kpi-card"><div class="kpi-label">MM Avg Realized PnL</div><div id="st-mm-pnl" class="kpi-value">$0.00</div></article>
+        <article class="card kpi-card"><div class="kpi-label">Probability Accuracy</div><div id="st-drill" class="kpi-value">0%</div></article>
+        <article class="card kpi-card"><div class="kpi-label">Best Speed-Math Pace</div><div id="st-sprint" class="kpi-value">0.0 q/min</div></article>
+      </div>
+
+      <article id="weakest-topic-card" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h3>Recommended Next Focus</h3>
+            <p id="weakest-topic-text" class="muted small"></p>
+          </div>
+          <button id="btn-drill-weakest" class="btn btn-primary" type="button">Drill Weakest Topic</button>
+        </div>
+      </article>
+
+      <div class="two-col-grid">
+        <article class="card">
+          <div class="card-header">
+            <h3>Probability Mastery by Topic</h3>
+            <span class="muted small">Stored locally in browser</span>
+          </div>
+          <div id="topic-bars" class="bars-wrap"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Recent Match &amp; Sprint History</h3>
+            <button id="btn-open-reset" class="btn btn-sm btn-danger" type="button">Reset Progress</button>
+          </div>
+          <div id="recent-history" class="tape-list"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="reset-modal-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div id="reset-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title" tabindex="-1">
+      <h3 id="reset-modal-title">Reset all Quant Arena progress?</h3>
+      <p class="muted small">This permanently clears all saved Market-Making matches, Probability drill stats, and Speed-Math records stored in this browser.</p>
+      <div class="modal-actions">
+        <button id="btn-reset-cancel" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="btn-reset-confirm" class="btn btn-danger" type="button">Confirm Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./engines.js?v=1.0.0" defer></script>
+  <script src="./app.js?v=1.0.0" defer></script>
+</body>
+</html>
