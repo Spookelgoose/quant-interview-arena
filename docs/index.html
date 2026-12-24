@@ -55,6 +55,19 @@
           <span id="mm-status-pill" class="pill pill-neutral">Ready</span>
         </div>
 
+        <details class="guide-box" open>
+          <summary>First Time Here? 30-Second Guide — How to Play &amp; Think Like a SIG Trader</summary>
+          <div class="guide-body">
+            <p><strong>What you are doing:</strong> You are a market maker quoting two prices on a hidden number (e.g., <em>Sum of 4 Secret Dice</em>). <strong>Bid</strong> = price YOU will buy at; <strong>Ask</strong> = price YOU will sell at. Keep <code>Ask &minus; Bid &le; Max Spread</code>.</p>
+            <ol>
+              <li><strong>Step 1 — Estimate Fair Value first:</strong> For 4 dice, each die averages <code>3.5</code>, so Round 1 fair value = <code>4 &times; 3.5 = 14.0</code>. Quote around it, e.g. <code>Bid 13.0 / Ask 15.0</code>.</li>
+              <li><strong>Step 2 — React to fills (Inventory Skew + Toxic Flow):</strong> If the trader <strong>BUYS from you (lifts your Ask)</strong>, you are now <strong>Short (&minus;2)</strong> AND they might know the true value is high! Immediately click <strong>Skew +0.5 / +1</strong> to raise BOTH Bid &amp; Ask (e.g., <code>14.0 / 16.0</code>) so sellers hit your Bid and buyers pay more. Opposite if they sell into your Bid!</li>
+              <li><strong>Step 3 — Update immediately on Public Clues:</strong> After Rounds 2, 4, and 6 a clue appears (e.g. <em>Die 1 = 6</em>). Recalculate fair value immediately: <code>6 + 3 &times; 3.5 = 16.5</code> and move your whole quote around <code>16.5</code>!</li>
+            </ol>
+            <p class="muted small"><strong>Beginner Tip:</strong> Tick <strong>Practice Hint (Bayesian Fair)</strong> below for your first 3 matches so you can see the exact math fair value live while practicing how to skew!</p>
+          </div>
+        </details>
+
         <form id="form-mm-start" class="controls-grid" novalidate>
           <div class="field">
             <label for="mm-scenario">Contract Scenario</label>
@@ -184,6 +197,20 @@
           <span id="drill-timer-pill" class="pill pill-neutral">0.0s</span>
         </div>
 
+        <details class="guide-box" open>
+          <summary>First Time Here? Quick Formula Cheat Sheet &amp; How to Practice</summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>Die-Reroll / Optimal Stopping (DP):</strong> Work backward! Keep rolls strictly above the remaining EV (for 1 reroll on d6: keep <code>4,5,6 &gt; 3.5</code>, reroll <code>1,2,3</code> &rarr; <code>(4+5+6)/6 + (3/6)(3.5) = 4.25</code>).</li>
+              <li><strong>Bayes Updating:</strong> <code>P(Biased | Data) = [P(Data | Biased)&middot;P(Biased)] / P(Data)</code>, then blend next-flip EV with the posterior!</li>
+              <li><strong>Poker Pot-Odds &amp; MDF:</strong> Call break-even equity = <code>Bet / (Pot + 2&middot;Bet)</code>; Minimum Defense Frequency = <code>Pot / (Pot + Bet)</code>.</li>
+              <li><strong>Kelly Sizing:</strong> For net odds <code>b:1</code> and win prob <code>p</code>, optimal bankroll fraction <code>f* = (b&middot;p &minus; (1&minus;p)) / b</code>.</li>
+              <li><strong>Glosten-Milgrom Quotes:</strong> Set <code>Ask = E[V | Buy]</code> and <code>Bid = E[V | Sell]</code> using Bayes' rule over informed fraction <code>&alpha;</code>.</li>
+            </ul>
+            <p class="muted small"><strong>How to train:</strong> Solve on scratch paper (enter exact fraction like <code>17/4</code>), check the derivation, then say the <strong>30-Second Spoken Interview Tip</strong> out loud!</p>
+          </div>
+        </details>
+
         <form id="form-drill-gen" class="controls-grid compact-grid" novalidate>
           <div class="field">
             <label for="drill-topic">Drill Topic</label>
@@ -248,6 +275,17 @@
           </div>
           <span id="sprint-clock-pill" class="pill pill-neutral">Ready</span>
         </div>
+
+        <details class="guide-box" open>
+          <summary>How to Pass Optiver / SIG Speed Math (+1 Right / &minus;1 Wrong)</summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>Golden Rule:</strong> With <code>+1 / &minus;1</code> scoring, a wrong guess costs <strong>2 points</strong> vs. skipping (<code>0</code>). If you are stuck for &gt;8 seconds, hit <strong>Skip</strong> immediately!</li>
+              <li><strong>Fast Tricks:</strong> <code>&times;25 = &divide;4 &times; 100</code> &bull; <code>&times;15 = &times;10 + half</code> &bull; <code>18 &times; 22 = 20&sup2; &minus; 2&sup2; = 396</code>.</li>
+              <li><strong>Target Pace:</strong> Start with <strong>Warmup 10-in-1</strong> until accuracy is &ge;90%, then build up to <strong>&ge;7–10 net correct/min</strong> on Full 80-in-8 (typical Optiver pass cutoff is ~55/80 net).</li>
+            </ul>
+          </div>
+        </details>
 
         <form id="form-sprint-start" class="controls-grid" novalidate>
           <div class="field">
